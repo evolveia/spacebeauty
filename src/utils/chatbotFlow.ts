@@ -176,11 +176,11 @@ export function matchServicesFromText(text: string, services: ServiceItem[], loc
     maquiagem: ['maquiagem', 'makeup', 'maquillaje', 'maquillage', 'make'],
     manicure_pedicure: ['manicure', 'pedicure', 'unha', 'nail', 'ongle', 'una'],
     sobrancelha: ['sobrancelha', 'brow', 'ceja', 'sourcil'],
-    estetica: ['estetica', 'aesthetic', 'skin', 'facial', 'pele', 'soin', 'limpeza'],
+    estetica: ['estetica', 'aesthetic', 'skincare', 'facial', 'limpeza de pele', 'drenagem', 'revitalizacao', 'soin visage'],
     depilacao: ['depilacao', 'wax', 'depilacion', 'epilation'],
-    podologia: ['podologia', 'podiatry', 'podologie', 'pe', 'foot'],
+    podologia: ['podologia', 'podiatry', 'podologie', 'foot care', 'reflexologia'],
     noivas: ['noiva', 'bridal', 'bride', 'novia', 'mariee', 'casamento'],
-    masculino: ['masculino', 'men', 'hombre', 'homme', 'barba', 'beard', 'grooming'],
+    masculino: ['masculino', 'grooming', 'hombre', 'homme', 'barba', 'beard', 'barboterapia'],
   };
 
   const matched = new Set<ServiceId>();

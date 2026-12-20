@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Calendar,
   FileText,
   MessageCircle,
   Paperclip,
@@ -12,11 +13,19 @@ import {
 import { BRAND_ASSETS, SERVICES } from '../data/catalog';
 import { useSpeechVoice } from '../hooks/useSpeechVoice';
 import type { TranslationDictionary } from '../i18n/translations';
-import type { ChatAttachment, ChatSessionState, Locale, ServiceId } from '../types';
+import type {
+  ChatAttachment,
+  ChatMessage,
+  ChatMode,
+  ChatSessionState,
+  Locale,
+  ServiceId,
+} from '../types';
 import {
   advanceChatState,
   createInitialChatState,
   formatChatWhatsAppMessage,
+  matchServicesFromText,
   restartChatState,
 } from '../utils/chatbotFlow';
 import { buildWhatsAppUrl } from '../utils/formatters';
@@ -24,14 +33,44 @@ import { buildWhatsAppUrl } from '../utils/formatters';
 interface VirtualAttendantProps {
   locale: Locale;
   t: TranslationDictionary;
+  onBookService?: (serviceId: ServiceId) => void;
 }
 
-export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
+function makeAssistantMessage(
+  text: string,
+  suggestedServiceIds?: ServiceId[],
+): ChatMessage {
+  return {
+    id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    sender: 'assistant',
+    text,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    suggestedServiceIds,
+  };
+}
+
+function makeUserMessage(text: string, attachments?: ChatAttachment[]): ChatMessage {
+  return {
+    id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    sender: 'user',
+    text,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    attachments,
+  };
+}
+
+export function VirtualAttendant({ locale, t, onBookService }: VirtualAttendantProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [mode, setMode] = useState<ChatMode>('assistant');
   const [inputText, setInputText] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
   const [quickSelection, setQuickSelection] = useState<ServiceId[]>([]);
   const [session, setSession] = useState<ChatSessionState>(() => createInitialChatState(locale));
+  const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>(() => [
+    makeAssistantMessage(t.chatbot.assistantGreeting),
+  ]);
+  const [isThinking, setIsThinking] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prevLocaleRef = useRef<Locale>(locale);
@@ -49,32 +88,41 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
     toggleMute,
   } = useSpeechVoice(locale);
 
-  // Sync concierge greeting language whenever the user switches the site flag language.
+  // Sync greetings whenever the user switches the site flag language.
   useEffect(() => {
     if (prevLocaleRef.current === locale) return;
     prevLocaleRef.current = locale;
     stop();
-    const fresh = createInitialChatState(locale);
-    setSession(fresh);
+    const freshGuided = createInitialChatState(locale);
+    const freshAssistant = [makeAssistantMessage(t.chatbot.assistantGreeting)];
+    setSession(freshGuided);
+    setAssistantMessages(freshAssistant);
     setQuickSelection([]);
     setPendingAttachments([]);
+    setIsThinking(false);
     hasSpokenInitialRef.current = false;
     if (isOpen) {
-      void speak(fresh.messages[0].text, fresh.messages[0].id);
+      const targetMsg = mode === 'assistant' ? freshAssistant[0] : freshGuided.messages[0];
+      void speak(targetMsg.text, targetMsg.id);
       hasSpokenInitialRef.current = true;
     }
-  }, [locale, isOpen, speak, stop]);
+  }, [locale, isOpen, mode, speak, stop, t.chatbot.assistantGreeting]);
+
+  const activeMessages = mode === 'assistant' ? assistantMessages : session.messages;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session.messages, isOpen]);
+  }, [activeMessages, isOpen, isThinking]);
 
   const handleOpen = () => {
     unlock();
     setIsOpen(true);
-    if (!hasSpokenInitialRef.current && session.messages[0]) {
-      hasSpokenInitialRef.current = true;
-      void speak(session.messages[0].text, session.messages[0].id);
+    if (!hasSpokenInitialRef.current) {
+      const targetMsg = mode === 'assistant' ? assistantMessages[0] : session.messages[0];
+      if (targetMsg) {
+        hasSpokenInitialRef.current = true;
+        void speak(targetMsg.text, targetMsg.id);
+      }
     }
   };
 
@@ -86,13 +134,30 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
   const handleRestart = () => {
     unlock();
     stop();
-    const { next, assistantReply } = restartChatState(locale);
-    const lastAssistant = [...next.messages].reverse().find((m) => m.sender === 'assistant');
-    setSession(next);
-    setQuickSelection([]);
     setPendingAttachments([]);
     setInputText('');
-    void speak(assistantReply, lastAssistant?.id);
+    setIsThinking(false);
+    if (mode === 'assistant') {
+      const fresh = [makeAssistantMessage(t.chatbot.assistantGreeting)];
+      setAssistantMessages(fresh);
+      void speak(fresh[0].text, fresh[0].id);
+    } else {
+      const { next, assistantReply } = restartChatState(locale);
+      const lastAssistant = [...next.messages].reverse().find((m) => m.sender === 'assistant');
+      setSession(next);
+      setQuickSelection([]);
+      void speak(assistantReply, lastAssistant?.id);
+    }
+  };
+
+  const handleSwitchMode = (nextMode: ChatMode) => {
+    if (nextMode === mode) return;
+    unlock();
+    stop();
+    setMode(nextMode);
+    setPendingAttachments([]);
+    setInputText('');
+    setIsThinking(false);
   };
 
   const handleReplayMessage = (messageId: string, text: string) => {
@@ -137,7 +202,65 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
     );
   };
 
-  const submitTurn = (overrides?: {
+  const sendToSmartAssistant = async (textOverride?: string) => {
+    const rawText = (textOverride ?? inputText).trim();
+    const atts = pendingAttachments;
+    if (!rawText && atts.length === 0) return;
+
+    unlock();
+    stop();
+
+    const attachmentNote = atts.length
+      ? ` [${atts.map((a) => a.name).join(', ')}]`
+      : '';
+    const userDisplay = rawText || atts.map((a) => a.name).join(', ');
+    const userMsg = makeUserMessage(userDisplay, atts);
+
+    const historyPayload = assistantMessages.slice(-8).map((msg) => ({
+      role: msg.sender,
+      text: msg.text,
+    }));
+
+    setAssistantMessages((prev) => [...prev, userMsg]);
+    setInputText('');
+    setPendingAttachments([]);
+    setIsThinking(true);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `${rawText}${attachmentNote}`.trim(),
+          lang: locale,
+          clientName: session.clientName || undefined,
+          history: historyPayload,
+        }),
+      });
+
+      if (!response.ok) {
+        const errMsg = makeAssistantMessage(t.chatbot.assistantError);
+        setAssistantMessages((prev) => [...prev, errMsg]);
+        setIsThinking(false);
+        return;
+      }
+
+      const data = (await response.json()) as { reply?: string };
+      const replyText = (data.reply ?? '').trim() || t.chatbot.assistantError;
+      const suggestedIds = matchServicesFromText(replyText, SERVICES, locale).slice(0, 3);
+      const replyMsg = makeAssistantMessage(replyText, suggestedIds);
+
+      setAssistantMessages((prev) => [...prev, replyMsg]);
+      setIsThinking(false);
+      void speak(replyText, replyMsg.id);
+    } catch {
+      const errMsg = makeAssistantMessage(t.chatbot.assistantError);
+      setAssistantMessages((prev) => [...prev, errMsg]);
+      setIsThinking(false);
+    }
+  };
+
+  const submitGuidedTurn = (overrides?: {
     text?: string;
     confirmedServices?: ServiceId[];
     skipAdditionalInfo?: boolean;
@@ -174,19 +297,46 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    submitTurn();
+    if (mode === 'assistant') {
+      void sendToSmartAssistant();
+    } else {
+      submitGuidedTurn();
+    }
   };
 
   const placeholder =
-    session.step === 'ask_name' || session.step === 'greeting'
-      ? t.chatbot.inputPlaceholderName
-      : session.step === 'select_services'
-        ? t.chatbot.inputPlaceholderServices
-        : session.step === 'additional_info'
-          ? t.chatbot.inputPlaceholderDetails
-          : t.chatbot.inputPlaceholderSummary;
+    mode === 'assistant'
+      ? t.chatbot.assistantPlaceholder
+      : session.step === 'ask_name' || session.step === 'greeting'
+        ? t.chatbot.inputPlaceholderName
+        : session.step === 'select_services'
+          ? t.chatbot.inputPlaceholderServices
+          : session.step === 'additional_info'
+            ? t.chatbot.inputPlaceholderDetails
+            : t.chatbot.inputPlaceholderSummary;
 
   const summaryWaUrl = buildWhatsAppUrl(formatChatWhatsAppMessage(session, SERVICES, locale));
+  const assistantWaUrl = buildWhatsAppUrl(
+    assistantMessages
+      .filter((m) => m.sender === 'user')
+      .map((m) => m.text)
+      .join(' | ')
+      ? `Olá, Space Beauty! Conversei com a Sofia sobre: ${assistantMessages
+          .filter((m) => m.sender === 'user')
+          .slice(-3)
+          .map((m) => m.text)
+          .join(' · ')}`
+      : 'Olá, Space Beauty! Gostaria de falar com a equipe de atendimento.',
+  );
+
+  const serviceNameMap = new Map(SERVICES.map((s) => [s.id, s.name[locale]]));
+  const statusText = isThinking
+    ? t.chatbot.thinkingLabel
+    : isLoadingAudio
+      ? t.chatbot.loadingVoiceLabel
+      : isSpeaking
+        ? t.chatbot.speakingLabel
+        : t.chatbot.role;
 
   return (
     <div className="fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6">
@@ -194,67 +344,90 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
         <section
           role="dialog"
           aria-label={t.chatbot.name}
-          className="flex h-[min(620px,calc(100svh-5rem))] w-[min(390px,calc(100vw-2rem))] flex-col border border-[#D4AF37]/38 bg-[#141413] text-[#F5F1E8] shadow-2xl"
+          className="flex h-[min(640px,calc(100svh-5rem))] w-[min(396px,calc(100vw-2rem))] flex-col border border-[#D4AF37]/38 bg-[#141413] text-[#F5F1E8] shadow-2xl"
         >
-          <header className="flex items-center justify-between gap-2 border-b border-[#D4AF37]/20 bg-[#0B0B0A] px-4 py-3.5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#D4AF37]/45 bg-[#1B1A18] p-1.5">
-                <img
-                  src={BRAND_ASSETS.monogram}
-                  alt="SB"
-                  className="h-full w-full object-contain"
-                  referrerPolicy="no-referrer"
-                />
+          <header className="border-b border-[#D4AF37]/20 bg-[#0B0B0A]">
+            <div className="flex items-center justify-between gap-2 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#D4AF37]/45 bg-[#1B1A18] p-1.5">
+                  <img
+                    src={BRAND_ASSETS.monogram}
+                    alt="SB"
+                    className="h-full w-full object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div>
+                  <h2 className="font-serif text-lg font-medium leading-tight text-[#F5F1E8]">
+                    {t.chatbot.name}
+                  </h2>
+                  <p className="text-[11px] text-[#A8A296]">{statusText}</p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-serif text-lg font-medium leading-tight text-[#F5F1E8]">
-                  {t.chatbot.name}
-                </h2>
-                <p className="text-[11px] text-[#A8A296]">
-                  {isLoadingAudio
-                    ? t.chatbot.loadingVoiceLabel
-                    : isSpeaking
-                      ? t.chatbot.speakingLabel
-                      : t.chatbot.role}
-                </p>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  aria-label={isMuted ? t.chatbot.enableAudio : t.chatbot.muteAudio}
+                  aria-pressed={isMuted}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#E5C76B] transition-colors hover:border-[#D4AF37]"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  aria-label={t.chatbot.restart}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#A8A296] transition-colors hover:border-[#D4AF37] hover:text-[#F5F1E8]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label={t.chatbot.close}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#A8A296] transition-colors hover:border-[#D4AF37] hover:text-[#F5F1E8]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="grid grid-cols-2 border-t border-[#D4AF37]/14">
               <button
                 type="button"
-                onClick={toggleMute}
-                aria-label={isMuted ? t.chatbot.enableAudio : t.chatbot.muteAudio}
-                aria-pressed={isMuted}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#E5C76B] transition-colors hover:border-[#D4AF37]"
+                onClick={() => handleSwitchMode('assistant')}
+                aria-pressed={mode === 'assistant'}
+                className={`cursor-pointer py-2 text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                  mode === 'assistant'
+                    ? 'border-b-2 border-[#D4AF37] bg-[#141413] text-[#E5C76B]'
+                    : 'text-[#A8A296] hover:text-[#F5F1E8]'
+                }`}
               >
-                {isMuted ? (
-                  <VolumeX className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                )}
+                {t.chatbot.modeAssistant}
               </button>
               <button
                 type="button"
-                onClick={handleRestart}
-                aria-label={t.chatbot.restart}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#A8A296] transition-colors hover:border-[#D4AF37] hover:text-[#F5F1E8]"
+                onClick={() => handleSwitchMode('guided')}
+                aria-pressed={mode === 'guided'}
+                className={`cursor-pointer py-2 text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                  mode === 'guided'
+                    ? 'border-b-2 border-[#D4AF37] bg-[#141413] text-[#E5C76B]'
+                    : 'text-[#A8A296] hover:text-[#F5F1E8]'
+                }`}
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label={t.chatbot.close}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#D4AF37]/20 text-[#A8A296] transition-colors hover:border-[#D4AF37] hover:text-[#F5F1E8]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
+                {t.chatbot.modeGuided}
               </button>
             </div>
           </header>
 
           <div className="sb-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4">
-            {session.messages.map((message) => {
+            {activeMessages.map((message) => {
               const isUser = message.sender === 'user';
               return (
                 <div
@@ -262,7 +435,7 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
                   className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[88%] whitespace-pre-line border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                    className={`max-w-[90%] whitespace-pre-line border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                       isUser
                         ? 'border-[#D4AF37]/50 bg-[#D4AF37]/16 text-[#F5F1E8]'
                         : 'border-[#D4AF37]/15 bg-[#1B1A18] text-[#EDE8DC]'
@@ -291,6 +464,29 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
                       </div>
                     )}
                   </div>
+
+                  {!isUser &&
+                    mode === 'assistant' &&
+                    message.suggestedServiceIds &&
+                    message.suggestedServiceIds.length > 0 &&
+                    onBookService && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {message.suggestedServiceIds.map((svcId) => (
+                          <button
+                            key={svcId}
+                            type="button"
+                            onClick={() => onBookService(svcId)}
+                            className="inline-flex cursor-pointer items-center gap-1 border border-[#D4AF37]/35 bg-[#0B0B0A] px-2.5 py-1 text-[10px] font-medium tracking-[0.06em] text-[#E5C76B] uppercase transition-colors hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0B0B0A]"
+                          >
+                            <Calendar className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {t.chatbot.bookRecommended} {serviceNameMap.get(svcId) ?? svcId}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                   <div className="mt-1 flex items-center gap-2 px-1">
                     <span className="text-[10px] text-[#A8A296] tabular-nums">
                       {message.timestamp}
@@ -323,7 +519,44 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
               );
             })}
 
-            {session.step === 'select_services' && (
+            {mode === 'assistant' && assistantMessages.length === 1 && !isThinking && (
+              <div className="flex flex-col gap-1.5 pt-1">
+                {t.chatbot.starterPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void sendToSmartAssistant(prompt)}
+                    className="cursor-pointer border border-[#D4AF37]/25 bg-[#0B0B0A] px-3 py-2 text-left text-xs text-[#E5C76B] transition-colors hover:border-[#D4AF37] hover:bg-[#D4AF37]/12"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {mode === 'assistant' && isThinking && (
+              <div className="flex items-start">
+                <div className="border border-[#D4AF37]/15 bg-[#1B1A18] px-3.5 py-2.5 text-xs text-[#A8A296]">
+                  {t.chatbot.thinkingLabel}
+                </div>
+              </div>
+            )}
+
+            {mode === 'assistant' && assistantMessages.length > 2 && !isThinking && (
+              <div className="pt-1">
+                <a
+                  href={assistantWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2 border border-[#D4AF37]/40 bg-[#0B0B0A] px-3 py-2 text-[11px] font-semibold tracking-[0.1em] text-[#E5C76B] uppercase transition-colors hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#0B0B0A]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.chatbot.whatsappCta}</span>
+                </a>
+              </div>
+            )}
+
+            {mode === 'guided' && session.step === 'select_services' && (
               <div className="border border-[#D4AF37]/22 bg-[#0B0B0A] p-3">
                 <p className="mb-2.5 text-[11px] font-medium tracking-[0.1em] text-[#E5C76B] uppercase">
                   {t.chatbot.quickServicesTitle}
@@ -351,7 +584,7 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
                 {quickSelection.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => submitTurn({ confirmedServices: quickSelection })}
+                    onClick={() => submitGuidedTurn({ confirmedServices: quickSelection })}
                     className="gold-shimmer-btn mt-3 w-full cursor-pointer bg-[#D4AF37] px-3 py-2 text-[11px] font-semibold tracking-[0.12em] text-[#0B0B0A] uppercase"
                   >
                     {t.chatbot.confirmServicesButton} ({quickSelection.length})
@@ -360,11 +593,11 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
               </div>
             )}
 
-            {session.step === 'additional_info' && (
+            {mode === 'guided' && session.step === 'additional_info' && (
               <div className="flex justify-start">
                 <button
                   type="button"
-                  onClick={() => submitTurn({ skipAdditionalInfo: true })}
+                  onClick={() => submitGuidedTurn({ skipAdditionalInfo: true })}
                   className="cursor-pointer border border-[#D4AF37]/35 bg-[#0B0B0A] px-3.5 py-2 text-[11px] font-medium tracking-[0.08em] text-[#E5C76B] uppercase transition-colors hover:bg-[#D4AF37]/15"
                 >
                   {t.chatbot.skipDetailsButton}
@@ -372,7 +605,7 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
               </div>
             )}
 
-            {session.step === 'summary' && (
+            {mode === 'guided' && session.step === 'summary' && (
               <div className="pt-1">
                 <a
                   href={summaryWaUrl}
@@ -444,15 +677,17 @@ export function VirtualAttendant({ locale, t }: VirtualAttendantProps) {
               <input
                 type="text"
                 value={inputText}
+                disabled={mode === 'assistant' && isThinking}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={placeholder}
-                className="h-10 min-w-0 flex-1 border border-[#D4AF37]/25 bg-[#141413] px-3 text-sm text-[#F5F1E8] placeholder:text-[#A8A296]/60"
+                className="h-10 min-w-0 flex-1 border border-[#D4AF37]/25 bg-[#141413] px-3 text-sm text-[#F5F1E8] placeholder:text-[#A8A296]/60 disabled:opacity-60"
               />
 
               <button
                 type="submit"
+                disabled={mode === 'assistant' && isThinking}
                 aria-label={t.chatbot.sendButton}
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center bg-[#D4AF37] text-[#0B0B0A] transition-colors hover:bg-[#E5C76B]"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center bg-[#D4AF37] text-[#0B0B0A] transition-colors hover:bg-[#E5C76B] disabled:opacity-60"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </button>

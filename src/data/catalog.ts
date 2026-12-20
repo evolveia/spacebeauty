@@ -4,21 +4,37 @@ import type {
   ProductItem,
   SalonUnit,
   ServiceItem,
+  TransformationItem,
 } from '../types';
 
 export const BRAND_ASSETS = {
-  horizontalLogo: '/assets/aistudio/1797710749805_769127c8.png',
-  monogram: '/assets/aistudio/1797710755767_358a4fc2.png',
-  favicon: '/assets/aistudio/1797710763708_016d5ccc.png',
-  ogSalon: '/assets/aistudio/1797710771647_6bdf6067.png',
+  horizontalLogo: '/assets/brand/space-beauty-logo.png',
+  monogram: '/assets/brand/space-beauty-monogram.png',
+  favicon: '/assets/brand/favicon.png',
+  ogSalon: '/assets/brand/og-space-beauty.png',
   heroBridal: '/src/assets/images/hero_bridal_luxury_1797717605228.jpg',
   heroMens: '/src/assets/images/hero_mens_grooming_1797717604057.jpg',
   serviceHair: '/src/assets/images/service_hair_styling_1797717604277.jpg',
+  serviceMakeup: '/src/assets/images/service_maquiagem_luxury_1797741468275.jpg',
   serviceManicure: '/src/assets/images/service_manicure_spa_1797717605089.jpg',
+  serviceBrows: '/src/assets/images/service_sobrancelha_luxury_1797741466071.jpg',
   serviceSkincare: '/src/assets/images/service_skincare_brows_1797717604487.jpg',
   serviceDepilacao: '/src/assets/images/service_depilacao_luxury_1797735865399.jpg',
+  servicePodologia: '/src/assets/images/service_podologia_luxury_1797741467064.jpg',
+  serviceMasculino: '/src/assets/images/service_masculino_luxury_1797741468294.jpg',
+  prodShampoo: '/src/assets/images/prod_shampoo_velvet_gold_1797741467610.jpg',
+  prodCondicionador: '/src/assets/images/prod_condicionador_noir_silk_1797741485814.jpg',
+  prodSerum: '/src/assets/images/prod_serum_elixir_ambar_1797741486529.jpg',
+  prodMascara: '/src/assets/images/prod_mascara_absoluta_1797741488093.jpg',
+  prodOleo: '/src/assets/images/prod_oleo_botanico_ouro_1797741489252.jpg',
   productLine: '/src/assets/images/product_space_beauty_line_1797717605319.jpg',
   preloaderStudio: '/src/assets/images/preloader_beauty_studio_1797738012190.jpg',
+  baHairBefore: '/src/assets/images/ba_hair_before_1797741510770.jpg',
+  baHairAfter: '/src/assets/images/ba_hair_after_1797741533839.jpg',
+  baMakeupBefore: '/src/assets/images/ba_makeup_before_1797741512414.jpg',
+  baMakeupAfter: '/src/assets/images/ba_makeup_after_1797741534609.jpg',
+  baMenBefore: '/src/assets/images/ba_men_before_1797741510958.jpg',
+  baMenAfter: '/src/assets/images/ba_men_after_1797741535122.jpg',
 } as const;
 
 export const HERO_SLIDES: HeroSlide[] = [
@@ -142,7 +158,7 @@ export const SERVICES: ServiceItem[] = [
     },
     startingPrice: 180,
     durationMinutes: 60,
-    image: { src: BRAND_ASSETS.heroBridal, objectPosition: '50% 42%', scale: 2.35 },
+    image: { src: BRAND_ASSETS.serviceMakeup, objectPosition: '50% 35%', scale: 1 },
   },
   {
     id: 'manicure_pedicure',
@@ -180,7 +196,7 @@ export const SERVICES: ServiceItem[] = [
     },
     startingPrice: 65,
     durationMinutes: 35,
-    image: { src: BRAND_ASSETS.serviceSkincare, objectPosition: '42% 35%', scale: 1.38 },
+    image: { src: BRAND_ASSETS.serviceBrows, objectPosition: '50% 42%', scale: 1 },
   },
   {
     id: 'estetica',
@@ -237,7 +253,7 @@ export const SERVICES: ServiceItem[] = [
     },
     startingPrice: 130,
     durationMinutes: 60,
-    image: { src: BRAND_ASSETS.serviceManicure, objectPosition: '76% 62%', scale: 1.48 },
+    image: { src: BRAND_ASSETS.servicePodologia, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'noivas',
@@ -275,7 +291,7 @@ export const SERVICES: ServiceItem[] = [
     },
     startingPrice: 95,
     durationMinutes: 45,
-    image: { src: BRAND_ASSETS.heroMens, objectPosition: '82% 40%', scale: 1.45 },
+    image: { src: BRAND_ASSETS.serviceMasculino, objectPosition: '50% 35%', scale: 1 },
   },
 ];
 
@@ -303,7 +319,7 @@ export const PRODUCTS: ProductItem[] = [
       'fr-FR': 'Nettoyant nourrissant sans sulfates aux acides aminés de soie et huile d’argan.',
     },
     price: 139,
-    image: { src: BRAND_ASSETS.productLine, objectPosition: '23% 47%', scale: 2.3 },
+    image: { src: BRAND_ASSETS.prodShampoo, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'condicionador-noir-silk',
@@ -328,7 +344,7 @@ export const PRODUCTS: ProductItem[] = [
       'fr-FR': 'Formule lissante haute brillance qui discipline les frisottis et adoucit la fibre.',
     },
     price: 149,
-    image: { src: BRAND_ASSETS.productLine, objectPosition: '39% 52%', scale: 2.65 },
+    image: { src: BRAND_ASSETS.prodCondicionador, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'serum-elixir-ambar',
@@ -353,7 +369,7 @@ export const PRODUCTS: ProductItem[] = [
       'fr-FR': 'Concentré illuminateur à la vitamine C stabilisée, acide hyaluronique et squalane.',
     },
     price: 198,
-    image: { src: BRAND_ASSETS.productLine, objectPosition: '50% 62%', scale: 2.75 },
+    image: { src: BRAND_ASSETS.prodSerum, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'mascara-absoluta',
@@ -378,7 +394,7 @@ export const PRODUCTS: ProductItem[] = [
       'fr-FR': 'Recharge lipidique intense pour cheveux sensibilisés, force et souplesse retrouvées.',
     },
     price: 179,
-    image: { src: BRAND_ASSETS.productLine, objectPosition: '66% 71%', scale: 2.85 },
+    image: { src: BRAND_ASSETS.prodMascara, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'oleo-finalizador-botanico',
@@ -403,7 +419,7 @@ export const PRODUCTS: ProductItem[] = [
       'fr-FR': 'Protection thermique 230 °C au fini sec, brillance miroir et parfum ambré floral.',
     },
     price: 165,
-    image: { src: BRAND_ASSETS.productLine, objectPosition: '82% 54%', scale: 2.65 },
+    image: { src: BRAND_ASSETS.prodOleo, objectPosition: '50% 50%', scale: 1 },
   },
   {
     id: 'coffret-ritual-completo',
@@ -671,4 +687,82 @@ export const AVAILABLE_TIME_SLOTS = [
   '18:00',
   '19:30',
   '20:30',
+];
+
+export const TRANSFORMATIONS: TransformationItem[] = [
+  {
+    id: 'balayage-luminoso',
+    serviceId: 'cabelos',
+    category: {
+      'pt-BR': 'Cabelos & Cor',
+      'en-US': 'Hair & Color',
+      'es-ES': 'Cabello & Color',
+      'fr-FR': 'Coiffure & Couleur',
+    },
+    title: {
+      'pt-BR': 'Mechas Champanhe & Reconstrução',
+      'en-US': 'Champagne Balayage & Gloss',
+      'es-ES': 'Mechas Champán & Reconstrucción',
+      'fr-FR': 'Balayage Champagne & Soin',
+    },
+    description: {
+      'pt-BR': 'Iluminação suave em tons mel e caramelo, selamento térmico e ondas modeladas com brilho espelhado.',
+      'en-US': 'Seamless honey-caramel dimension, thermal sealing, and sculpted glossy blowout waves.',
+      'es-ES': 'Iluminación suave en tonos miel y caramelo, sellado térmico y ondas con brillo espejo.',
+      'fr-FR': 'Balayage miel-caramel fondu, scellage thermique et ondulations effet miroir.',
+    },
+    durationMinutes: 180,
+    beforeImage: BRAND_ASSETS.baHairBefore,
+    afterImage: BRAND_ASSETS.baHairAfter,
+  },
+  {
+    id: 'editorial-glow',
+    serviceId: 'maquiagem',
+    category: {
+      'pt-BR': 'Maquiagem & Visagismo',
+      'en-US': 'Makeup & Visagism',
+      'es-ES': 'Maquillaje & Visagismo',
+      'fr-FR': 'Maquillage & Visagisme',
+    },
+    title: {
+      'pt-BR': 'Pele Radiante & Olhar Esfumado',
+      'en-US': 'Luminous Skin & Soft Bronze',
+      'es-ES': 'Piel Radiante & Mirada Ahumada',
+      'fr-FR': 'Teint Lumineux & Bronze Doux',
+    },
+    description: {
+      'pt-BR': 'Preparação acetinada de longa duração, sobrancelhas penteadas e acabamento bronze champanhe sofisticado.',
+      'en-US': 'Long-wear satin skin prep, feathered brows, and refined champagne-bronze definition.',
+      'es-ES': 'Preparación satinada de larga duración, cejas definidas y acabado bronce champán.',
+      'fr-FR': 'Préparation satinée longue tenue, sourcils structurés et regard bronze champagne.',
+    },
+    durationMinutes: 60,
+    beforeImage: BRAND_ASSETS.baMakeupBefore,
+    afterImage: BRAND_ASSETS.baMakeupAfter,
+  },
+  {
+    id: 'corte-barboterapia',
+    serviceId: 'masculino',
+    category: {
+      'pt-BR': 'Cuidado Masculino',
+      'en-US': 'Men’s Grooming',
+      'es-ES': 'Cuidado Masculino',
+      'fr-FR': 'Soin Masculin',
+    },
+    title: {
+      'pt-BR': 'Corte Executivo & Barboterapia',
+      'en-US': 'Executive Cut & Beard Sculpting',
+      'es-ES': 'Corte Ejecutivo & Barbería',
+      'fr-FR': 'Coupe Exécutive & Barbe',
+    },
+    description: {
+      'pt-BR': 'Laterais em degradê limpo, topo texturizado com movimento natural e barba alinhada com toalha quente.',
+      'en-US': 'Clean tapered sides, natural textured volume on top, and crisp hot-towel beard contouring.',
+      'es-ES': 'Laterales definidos, volumen texturizado y barba perfilada con ritual de toalla caliente.',
+      'fr-FR': 'Dégradé précis, volume texturisé naturel et barbe sculptée à la serviette chaude.',
+    },
+    durationMinutes: 45,
+    beforeImage: BRAND_ASSETS.baMenBefore,
+    afterImage: BRAND_ASSETS.baMenAfter,
+  },
 ];

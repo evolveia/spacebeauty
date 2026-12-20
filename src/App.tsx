@@ -11,6 +11,7 @@ import { LoyaltySection } from './components/LoyaltySection';
 import { ParallaxBand } from './components/ParallaxBand';
 import { ServicesSection } from './components/ServicesSection';
 import { ShopSection } from './components/ShopSection';
+import { TransformationsSection } from './components/TransformationsSection';
 import { VirtualAttendant } from './components/VirtualAttendant';
 import { BRAND_ASSETS } from './data/catalog';
 import { useScrollReveal } from './hooks/useScrollReveal';
@@ -123,6 +124,12 @@ export default function App() {
           onBookService={handleBookService}
         />
 
+        <TransformationsSection
+          locale={locale}
+          t={t}
+          onBookService={handleBookService}
+        />
+
         <ParallaxBand
           image={BRAND_ASSETS.serviceHair}
           objectPosition="52% 38%"
@@ -207,7 +214,11 @@ export default function App() {
         onToggleService={handleToggleService}
       />
 
-      <VirtualAttendant locale={locale} t={t} />
+      <VirtualAttendant
+        locale={locale}
+        t={t}
+        onBookService={handleBookService}
+      />
     </div>
   );
 }

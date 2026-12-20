@@ -79,6 +79,17 @@ export interface HeroSlide {
   objectPosition: string;
 }
 
+export interface TransformationItem {
+  id: string;
+  serviceId: ServiceId;
+  category: LocalizedText;
+  title: LocalizedText;
+  description: LocalizedText;
+  durationMinutes: number;
+  beforeImage: string;
+  afterImage: string;
+}
+
 export interface ChatAttachment {
   id: string;
   name: string;
@@ -86,6 +97,8 @@ export interface ChatAttachment {
   size: number;
   previewUrl?: string;
 }
+
+export type ChatMode = 'assistant' | 'guided';
 
 export type ChatStep =
   | 'greeting'
@@ -100,6 +113,7 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   attachments?: ChatAttachment[];
+  suggestedServiceIds?: ServiceId[];
 }
 
 export interface ChatSessionState {

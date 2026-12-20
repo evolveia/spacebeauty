@@ -45,6 +45,16 @@ export interface TranslationDictionary {
     bookButton: string;
     filters: Record<ServiceCategory, string>;
   };
+  transformations: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    beforeLabel: string;
+    afterLabel: string;
+    dragHint: string;
+    bookButton: string;
+    sliderAriaLabel: (title: string) => string;
+  };
   parallaxBandOne: {
     eyebrow: string;
     title: string;
@@ -186,6 +196,15 @@ export interface TranslationDictionary {
     stopVoiceButton: string;
     tapToListenHint: string;
     voiceFallbackHint: string;
+    modeAssistant: string;
+    modeGuided: string;
+    thinkingLabel: string;
+    assistantPlaceholder: string;
+    assistantGreeting: string;
+    starterPrompts: string[];
+    bookRecommended: string;
+    whatsappCta: string;
+    assistantError: string;
   };
   footer: {
     description: string;
@@ -234,6 +253,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         aesthetics: 'Estética & Face',
         signature: 'Noivas & Masculino',
       },
+    },
+    transformations: {
+      eyebrow: 'Galeria de Resultados',
+      title: 'Transformações de antes e depois',
+      subtitle:
+        'Arraste o controle dourado sobre cada imagem para comparar a naturalidade, o brilho e a precisão do nosso atendimento.',
+      beforeLabel: 'Antes',
+      afterLabel: 'Depois',
+      dragHint: 'Arraste para comparar',
+      bookButton: 'Agendar resultado',
+      sliderAriaLabel: (title) => `Comparar antes e depois de ${title}`,
     },
     parallaxBandOne: {
       eyebrow: 'Experiência Sob Medida',
@@ -383,6 +413,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       stopVoiceButton: 'Parar',
       tapToListenHint: 'Toque em "Ouvir" na mensagem para ativar a voz da Sofia',
       voiceFallbackHint: 'Voz feminina humana natural ativa',
+      modeAssistant: 'Concierge Sofia',
+      modeGuided: 'Agendamento',
+      thinkingLabel: 'Pensando com carinho...',
+      assistantPlaceholder: 'Pergunte sobre serviços, valores, produtos ou unidades...',
+      assistantGreeting:
+        'Olá! Sou a Sofia, sua concierge no Space Beauty. Posso tirar dúvidas sobre serviços, valores, produtos, pacotes de fidelidade ou ajudar você a escolher o cuidado ideal. Como posso lhe acolher hoje?',
+      starterPrompts: [
+        'Qual serviço indicam para evento à noite?',
+        'Quais são os pacotes de fidelidade?',
+        'Qual unidade abre às 11h no domingo?',
+      ],
+      bookRecommended: 'Agendar',
+      whatsappCta: 'Falar no WhatsApp',
+      assistantError:
+        'Não consegui responder agora. Tente novamente em instantes ou fale conosco pelo WhatsApp.',
     },
     footer: {
       description:
@@ -430,6 +475,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         aesthetics: 'Aesthetics & Face',
         signature: 'Bridal & Men',
       },
+    },
+    transformations: {
+      eyebrow: 'Results Gallery',
+      title: 'Before and after transformations',
+      subtitle:
+        'Slide the gold divider across each portrait to compare the radiance, dimension, and craftsmanship of our studio.',
+      beforeLabel: 'Before',
+      afterLabel: 'After',
+      dragHint: 'Drag to compare',
+      bookButton: 'Book this look',
+      sliderAriaLabel: (title) => `Compare before and after for ${title}`,
     },
     parallaxBandOne: {
       eyebrow: 'Tailored Membership',
@@ -579,6 +635,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       stopVoiceButton: 'Stop',
       tapToListenHint: 'Tap "Listen" on a message to hear Sofia’s voice',
       voiceFallbackHint: 'Natural human female voice enabled',
+      modeAssistant: 'Concierge Sofia',
+      modeGuided: 'Quick Booking',
+      thinkingLabel: 'Thinking carefully...',
+      assistantPlaceholder: 'Ask about services, prices, products, or locations...',
+      assistantGreeting:
+        'Hello! I am Sofia, your Space Beauty concierge. I can answer questions about our services, pricing, boutique line, loyalty plans, or help you choose the ideal ritual. How may I assist you today?',
+      starterPrompts: [
+        'Which service suits an evening gala?',
+        'Tell me about your loyalty plans',
+        'Which location opens at 11 AM Sunday?',
+      ],
+      bookRecommended: 'Book',
+      whatsappCta: 'Chat on WhatsApp',
+      assistantError:
+        'I could not reply right now. Please try again shortly or reach our team on WhatsApp.',
     },
     footer: {
       description:
@@ -626,6 +697,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         aesthetics: 'Estética & Rostro',
         signature: 'Novias & Masculino',
       },
+    },
+    transformations: {
+      eyebrow: 'Galería de Resultados',
+      title: 'Transformaciones de antes y después',
+      subtitle:
+        'Desliza la línea dorada sobre cada imagen para comparar el brillo, la armonía y la precisión de nuestros especialistas.',
+      beforeLabel: 'Antes',
+      afterLabel: 'Después',
+      dragHint: 'Desliza para comparar',
+      bookButton: 'Reservar resultado',
+      sliderAriaLabel: (title) => `Comparar antes y después de ${title}`,
     },
     parallaxBandOne: {
       eyebrow: 'Experiencia a Medida',
@@ -775,6 +857,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       stopVoiceButton: 'Detener',
       tapToListenHint: 'Toca "Escuchar" en el mensaje para oír la voz de Sofia',
       voiceFallbackHint: 'Voz femenina humana natural activa',
+      modeAssistant: 'Concierge Sofia',
+      modeGuided: 'Reserva rápida',
+      thinkingLabel: 'Preparando tu respuesta...',
+      assistantPlaceholder: 'Pregunta por servicios, precios, productos o sedes...',
+      assistantGreeting:
+        '¡Hola! Soy Sofia, tu concierge de Space Beauty. Puedo resolver dudas sobre servicios, tarifas, productos, planes de fidelidad o ayudarte a elegir el cuidado ideal. ¿En qué puedo ayudarte hoy?',
+      starterPrompts: [
+        '¿Qué servicio recomiendan para una gala?',
+        '¿Cuáles son los planes de fidelidad?',
+        '¿Qué sede abre a las 11h el domingo?',
+      ],
+      bookRecommended: 'Reservar',
+      whatsappCta: 'Hablar por WhatsApp',
+      assistantError:
+        'No pude responder en este momento. Intenta nuevamente o contáctanos por WhatsApp.',
     },
     footer: {
       description:
@@ -822,6 +919,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         aesthetics: 'Esthétique & Visage',
         signature: 'Mariées & Homme',
       },
+    },
+    transformations: {
+      eyebrow: 'Galerie de Résultats',
+      title: 'Transformations avant et après',
+      subtitle:
+        'Faites glisser le séparateur doré sur chaque portrait pour apprécier l’éclat, la douceur et le savoir-faire de nos artistes.',
+      beforeLabel: 'Avant',
+      afterLabel: 'Après',
+      dragHint: 'Glisser pour comparer',
+      bookButton: 'Réserver ce soin',
+      sliderAriaLabel: (title) => `Comparer avant et après pour ${title}`,
     },
     parallaxBandOne: {
       eyebrow: 'Abonnement Sur Mesure',
@@ -971,6 +1079,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       stopVoiceButton: 'Arrêter',
       tapToListenHint: 'Touchez « Écouter » sur le message pour entendre Sofia',
       voiceFallbackHint: 'Voix féminine humaine naturelle activée',
+      modeAssistant: 'Concierge Sofia',
+      modeGuided: 'Réservation',
+      thinkingLabel: 'Réflexion en cours...',
+      assistantPlaceholder: 'Posez une question sur nos soins, tarifs ou salons...',
+      assistantGreeting:
+        'Bonjour ! Je suis Sofia, votre concierge Space Beauty. Je réponds à vos questions sur nos prestations, tarifs, boutique et abonnements fidélité. Comment puis-je vous accompagner aujourd’hui ?',
+      starterPrompts: [
+        'Quel soin choisir pour une soirée ?',
+        'Quels sont vos abonnements fidélité ?',
+        'Quel salon ouvre à 11h le dimanche ?',
+      ],
+      bookRecommended: 'Réserver',
+      whatsappCta: 'Écrire sur WhatsApp',
+      assistantError:
+        'Je ne parviens pas à répondre pour l’instant. Réessayez ou contactez-nous sur WhatsApp.',
     },
     footer: {
       description:

@@ -202,6 +202,13 @@ test('matchServicesFromText detects multilingual service keywords', () => {
   assert.ok(matchServicesFromText('I want a bridal suite and manicure', SERVICES, 'en-US').includes('manicure_pedicure'));
   assert.ok(matchServicesFromText('busco corte de hombre y barba', SERVICES, 'es-ES').includes('masculino'));
   assert.ok(matchServicesFromText('je cherche épilation', SERVICES, 'fr-FR').includes('depilacao'));
+
+  const makeupReply = matchServicesFromText(
+    'Para um evento à noite recomendo Maquiagem com pele radiante e perfeita.',
+    SERVICES,
+    'pt-BR',
+  );
+  assert.deepEqual(makeupReply, ['maquiagem']);
 });
 
 test('computeCropTransform centers focal points while clamping to image bounds', async () => {
