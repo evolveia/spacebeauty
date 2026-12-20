@@ -1,0 +1,6 @@
+{
+  "name": "Space Beauty — Espaço de Beleza Premium",
+  "description": "Espaço sofisticado de beleza e autocuidado premium para mulheres e homens em Belém. Cabelos, maquiagem, estética, noivas, linha exclusiva Space Beauty e agendamento inteligente.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
