@@ -217,3 +217,18 @@ test('computeCropTransform centers focal points while clamping to image bounds',
   assert.equal(computeCropTransform('20% 50%', 2.5), 'translate3d(75.00%, 0.00%, 0) scale(2.5)');
   assert.equal(computeCropTransform('0% 100%', 2), 'translate3d(50.00%, -50.00%, 0) scale(2)');
 });
+
+test('prepareSpeechText and wrapPcmInWav format clear spoken text and valid WAV audio', async () => {
+  const { prepareSpeechText, wrapPcmInWav } = await import('../../server/concierge');
+  const ptText = prepareSpeechText('**Maquiagem** a partir de R$ 180,00 (~60 min), das 11h às 21h.', 'pt-BR');
+  assert.equal(ptText, 'Maquiagem a partir de 180 reais (cerca de 60 minutos), das 11 horas às 21 horas.');
+
+  const fakePcm = Buffer.alloc(1024);
+  const wav = wrapPcmInWav(fakePcm, 24000);
+  assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(wav.subarray(8, 12).toString('ascii'), 'WAVE');
+  assert.equal(wav.readUInt32LE(24), 24000);
+  assert.equal(wav.readUInt32LE(40), 1024);
+  assert.equal(wav.length, 44 + 1024);
+});
+
