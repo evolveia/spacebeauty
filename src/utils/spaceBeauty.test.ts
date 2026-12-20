@@ -232,3 +232,37 @@ test('prepareSpeechText and wrapPcmInWav format clear spoken text and valid WAV 
   assert.equal(wav.length, 44 + 1024);
 });
 
+test('Open Graph meta injector resolves build and proxy origins idempotently', async () => {
+  const { injectSocialMeta, resolveBuildOrigin, resolveRequestOrigin } = await import('../../server/meta');
+  assert.equal(
+    resolveBuildOrigin({ APP_URL: 'MY_APP_URL', VERCEL_PROJECT_PRODUCTION_URL: 'spacebeauty.vercel.app' } as NodeJS.ProcessEnv),
+    'https://spacebeauty.vercel.app',
+  );
+  assert.equal(
+    resolveRequestOrigin({
+      env: { APP_URL: 'https://fallback.run.app' } as NodeJS.ProcessEnv,
+      headers: { 'x-forwarded-host': 'spacebeauty.com.br', 'x-forwarded-proto': 'https' },
+    }),
+    'https://spacebeauty.com.br',
+  );
+
+  const sampleHtml = [
+    '<link rel="canonical" href="/" />',
+    '<meta property="og:url" content="/" />',
+    '<meta property="og:image" content="/assets/brand/og-space-beauty.png" />',
+    '<meta property="og:image:secure_url" content="/assets/brand/og-space-beauty.png" />',
+    '<meta name="twitter:url" content="/" />',
+    '<meta name="twitter:image" content="/assets/brand/og-space-beauty.png" />',
+    '"url": "/", "image": "/assets/brand/og-space-beauty.png", "logo": "/assets/brand/space-beauty-logo.png"',
+  ].join('\n');
+
+  const firstPass = injectSocialMeta(sampleHtml, 'https://spacebeauty.vercel.app');
+  assert.ok(firstPass.includes('content="https://spacebeauty.vercel.app/assets/brand/og-space-beauty.png"'));
+  assert.ok(firstPass.includes('href="https://spacebeauty.vercel.app/"'));
+
+  const secondPass = injectSocialMeta(firstPass, 'https://ais-pre-app.run.app');
+  assert.ok(secondPass.includes('content="https://ais-pre-app.run.app/assets/brand/og-space-beauty.png"'));
+  assert.ok(!secondPass.includes('spacebeauty.vercel.app'));
+});
+
+

@@ -38,7 +38,36 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = t.metaTitle;
-  }, [locale, t.metaTitle]);
+
+    const currentOrigin = window.location.origin.replace(/\/+$/, '');
+    const canonicalUrl = `${currentOrigin}${window.location.pathname}`;
+    const ogImageUrl = `${currentOrigin}${BRAND_ASSETS.ogSalon}`;
+    const shareDescription = t.footer.description;
+
+    const setMeta = (selector: string, content: string) => {
+      const el = document.querySelector<HTMLMetaElement>(selector);
+      if (el) el.setAttribute('content', content);
+    };
+
+    let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.rel = 'canonical';
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', canonicalUrl);
+
+    setMeta('meta[name="description"]', shareDescription);
+    setMeta('meta[property="og:url"]', canonicalUrl);
+    setMeta('meta[property="og:title"]', t.metaTitle);
+    setMeta('meta[property="og:description"]', shareDescription);
+    setMeta('meta[property="og:image"]', ogImageUrl);
+    setMeta('meta[property="og:image:secure_url"]', ogImageUrl);
+    setMeta('meta[name="twitter:url"]', canonicalUrl);
+    setMeta('meta[name="twitter:title"]', t.metaTitle);
+    setMeta('meta[name="twitter:description"]', shareDescription);
+    setMeta('meta[name="twitter:image"]', ogImageUrl);
+  }, [locale, t.footer.description, t.metaTitle]);
 
   const handleLoadingComplete = useCallback(() => {
     setIsLoading(false);

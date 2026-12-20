@@ -457,6 +457,108 @@ import express from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+// server/meta.ts
+var OG_IMAGE_PATH = "/assets/brand/og-space-beauty.png";
+var LOGO_IMAGE_PATH = "/assets/brand/space-beauty-logo.png";
+function normalizeOrigin(raw) {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "MY_APP_URL" || trimmed === "MY_SITE_URL") return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (!parsed.hostname) return null;
+    return parsed.origin.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+function isLocalHostname(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "::1";
+}
+function resolveBuildOrigin(env = process.env) {
+  const candidates = [
+    env.SITE_URL,
+    env.VITE_SITE_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+    env.VERCEL_BRANCH_URL,
+    env.VERCEL_URL,
+    env.APP_URL
+  ];
+  for (const candidate of candidates) {
+    const origin = normalizeOrigin(candidate);
+    if (origin) return origin;
+  }
+  return null;
+}
+function resolveRequestOrigin(options) {
+  const env = options.env ?? process.env;
+  const explicitSiteUrl = normalizeOrigin(env.SITE_URL || env.VITE_SITE_URL);
+  if (explicitSiteUrl) return explicitSiteUrl;
+  const rawFwdHost = options.headers["x-forwarded-host"];
+  const fwdHost = Array.isArray(rawFwdHost) ? rawFwdHost[0] : rawFwdHost;
+  const rawHost = fwdHost || (Array.isArray(options.headers.host) ? options.headers.host[0] : options.headers.host);
+  const host = rawHost?.split(",")[0]?.trim();
+  if (host) {
+    const hostWithoutPort = host.split(":")[0] ?? host;
+    const rawFwdProto = options.headers["x-forwarded-proto"];
+    const fwdProto = (Array.isArray(rawFwdProto) ? rawFwdProto[0] : rawFwdProto)?.split(",")[0]?.trim();
+    const proto = fwdProto === "https" || fwdProto === "http" ? fwdProto : !isLocalHostname(hostWithoutPort) ? "https" : options.protocol === "https" ? "https" : "http";
+    if (!isLocalHostname(hostWithoutPort)) {
+      return normalizeOrigin(`${proto}://${host}`);
+    }
+  }
+  const envFallback = resolveBuildOrigin(env);
+  if (envFallback) return envFallback;
+  if (host) {
+    return normalizeOrigin(`http://${host}`);
+  }
+  return null;
+}
+function injectSocialMeta(html, origin) {
+  if (!origin) return html;
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const siteUrl = `${cleanOrigin}/`;
+  const ogImageUrl = `${cleanOrigin}${OG_IMAGE_PATH}`;
+  const logoImageUrl = `${cleanOrigin}${LOGO_IMAGE_PATH}`;
+  let result = html;
+  if (/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i.test(result)) {
+    result = result.replace(/(<link\s+rel="canonical"\s+href=")([^"]*)(")/i, `$1${siteUrl}$3`);
+  } else {
+    result = result.replace(/<\/head>/i, `    <link rel="canonical" href="${siteUrl}" />
+  </head>`);
+  }
+  return result.replace(
+    /(<meta\s+property="og:url"\s+content=")([^"]*)(")/i,
+    `$1${siteUrl}$3`
+  ).replace(
+    /(<meta\s+property="og:image"\s+content=")([^"]*)(")/i,
+    `$1${ogImageUrl}$3`
+  ).replace(
+    /(<meta\s+property="og:image:secure_url"\s+content=")([^"]*)(")/i,
+    `$1${ogImageUrl}$3`
+  ).replace(
+    /(<meta\s+name="twitter:url"\s+content=")([^"]*)(")/i,
+    `$1${siteUrl}$3`
+  ).replace(
+    /(<meta\s+name="twitter:image"\s+content=")([^"]*)(")/i,
+    `$1${ogImageUrl}$3`
+  ).replace(
+    /("url"\s*:\s*")([^"]*)(")/g,
+    `$1${siteUrl}$3`
+  ).replace(
+    /("image"\s*:\s*")([^"]*\/assets\/brand\/og-space-beauty\.png)(")/g,
+    `$1${ogImageUrl}$3`
+  ).replace(
+    /("logo"\s*:\s*")([^"]*\/assets\/brand\/space-beauty-logo\.png)(")/g,
+    `$1${logoImageUrl}$3`
+  );
+}
+
+// server.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
 var conciergePromise = null;
@@ -475,11 +577,22 @@ function readCliFlag(flag) {
   }
   return void 0;
 }
+function shouldServeHtmlShell(req) {
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
+  if (req.path.startsWith("/api/")) return false;
+  if (req.path.startsWith("/@")) return false;
+  if (req.path.startsWith("/src/")) return false;
+  if (req.path.startsWith("/assets/")) return false;
+  if (req.path.startsWith("/node_modules/")) return false;
+  if (path.extname(req.path)) return false;
+  return true;
+}
 async function startServer() {
   const app = express();
   const port = Number(readCliFlag("--port") || process.env.PORT) || 3e3;
   const host = readCliFlag("--host") || "0.0.0.0";
   const isProd = process.env.NODE_ENV === "production";
+  app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
   app.get("/api/health", (_req, res) => {
@@ -624,30 +737,55 @@ async function startServer() {
     }
   });
   if (!isProd) {
-    const viteMiddlewarePromise = import("vite").then(
+    const viteServerPromise = import("vite").then(
       ({ createServer }) => createServer({
         server: { middlewareMode: true },
         appType: "spa"
-      }).then((vite) => vite.middlewares)
+      })
     );
     app.use(async (req, res, next) => {
       try {
-        const middlewares = await viteMiddlewarePromise;
-        middlewares(req, res, next);
+        const vite = await viteServerPromise;
+        if (shouldServeHtmlShell(req)) {
+          const indexPath = path.resolve(__dirname, "index.html");
+          const template = fs.readFileSync(indexPath, "utf-8");
+          const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+          const origin = resolveRequestOrigin({
+            headers: req.headers,
+            protocol: req.protocol
+          });
+          const html = injectSocialMeta(transformed, origin);
+          res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(html);
+          return;
+        }
+        vite.middlewares(req, res, next);
       } catch (err) {
         next(err);
       }
     });
   } else {
     const distDir = path.resolve(__dirname, "dist");
-    const indexHtml = path.join(distDir, "index.html");
-    app.use(express.static(distDir));
-    app.get("*", (_req, res) => {
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send("Build output not found.");
+    const indexHtmlPath = path.join(distDir, "index.html");
+    let cachedDistHtml = null;
+    app.use(
+      express.static(distDir, {
+        index: false
+      })
+    );
+    app.get("*", (req, res) => {
+      if (!cachedDistHtml && fs.existsSync(indexHtmlPath)) {
+        cachedDistHtml = fs.readFileSync(indexHtmlPath, "utf-8");
       }
+      if (!cachedDistHtml) {
+        res.status(404).send("Build output not found.");
+        return;
+      }
+      const origin = resolveRequestOrigin({
+        headers: req.headers,
+        protocol: req.protocol
+      });
+      const html = injectSocialMeta(cachedDistHtml, origin);
+      res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(html);
     });
   }
   const server = app.listen(port, host, () => {

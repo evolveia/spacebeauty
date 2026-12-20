@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { injectSocialMeta, resolveRequestOrigin } from './server/meta';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,12 +28,24 @@ function readCliFlag(flag: string): string | undefined {
   return undefined;
 }
 
+function shouldServeHtmlShell(req: Request): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (req.path.startsWith('/api/')) return false;
+  if (req.path.startsWith('/@')) return false;
+  if (req.path.startsWith('/src/')) return false;
+  if (req.path.startsWith('/assets/')) return false;
+  if (req.path.startsWith('/node_modules/')) return false;
+  if (path.extname(req.path)) return false;
+  return true;
+}
+
 async function startServer(): Promise<void> {
   const app = express();
   const port = Number(readCliFlag('--port') || process.env.PORT) || 3000;
   const host = readCliFlag('--host') || '0.0.0.0';
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.set('trust proxy', true);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
@@ -200,31 +213,58 @@ async function startServer(): Promise<void> {
 
   if (!isProd) {
     // Initialize Vite immediately while binding port 3000 right away so health checks never time out.
-    const viteMiddlewarePromise = import('vite').then(({ createServer }) =>
+    const viteServerPromise = import('vite').then(({ createServer }) =>
       createServer({
         server: { middlewareMode: true },
         appType: 'spa',
-      }).then((vite) => vite.middlewares),
+      }),
     );
 
     app.use(async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const middlewares = await viteMiddlewarePromise;
-        middlewares(req, res, next);
+        const vite = await viteServerPromise;
+        if (shouldServeHtmlShell(req)) {
+          const indexPath = path.resolve(__dirname, 'index.html');
+          const template = fs.readFileSync(indexPath, 'utf-8');
+          const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+          const origin = resolveRequestOrigin({
+            headers: req.headers,
+            protocol: req.protocol,
+          });
+          const html = injectSocialMeta(transformed, origin);
+          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+          return;
+        }
+        vite.middlewares(req, res, next);
       } catch (err) {
         next(err);
       }
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    const indexHtml = path.join(distDir, 'index.html');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send('Build output not found.');
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    let cachedDistHtml: string | null = null;
+
+    app.use(
+      express.static(distDir, {
+        index: false,
+      }),
+    );
+
+    app.get('*', (req: Request, res: Response) => {
+      if (!cachedDistHtml && fs.existsSync(indexHtmlPath)) {
+        cachedDistHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
       }
+      if (!cachedDistHtml) {
+        res.status(404).send('Build output not found.');
+        return;
+      }
+      const origin = resolveRequestOrigin({
+        headers: req.headers,
+        protocol: req.protocol,
+      });
+      const html = injectSocialMeta(cachedDistHtml, origin);
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(html);
     });
   }
 
