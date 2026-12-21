@@ -1,4 +1,9 @@
-import { getVoiceProfile, prepareSpeechText, synthesizeSpeechUnary } from '../server/concierge';
+import {
+  getVoiceProfile,
+  hasApiKeyConfigured,
+  prepareSpeechText,
+  synthesizeSpeechUnary,
+} from '../server/concierge.js';
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -12,6 +17,13 @@ export async function POST(request: Request): Promise<Response> {
 
     if (!rawText) {
       return Response.json({ error: 'Text is required', fallback: true }, { status: 400 });
+    }
+
+    if (!hasApiKeyConfigured()) {
+      return Response.json(
+        { error: 'Voice service not configured.', fallback: true },
+        { status: 503 },
+      );
     }
 
     const profile = getVoiceProfile(rawLang);

@@ -49,8 +49,9 @@ async function startServer(): Promise<void> {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const { hasApiKeyConfigured } = await loadConcierge();
+    res.json({ ok: true, voiceConfigured: hasApiKeyConfigured() });
   });
 
   app.post('/api/chat', async (req: Request, res: Response) => {

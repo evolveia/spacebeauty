@@ -1,4 +1,4 @@
-import { runConciergeChatTurn } from '../server/concierge';
+import { runConciergeChatTurn } from '../server/concierge.js';
 
 export async function POST(request: Request): Promise<Response> {
   try {

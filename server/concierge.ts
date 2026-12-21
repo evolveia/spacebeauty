@@ -211,6 +211,10 @@ function getApiKey(): string | undefined {
   return process.env.GEMINI_API_KEY?.trim() || undefined;
 }
 
+export function hasApiKeyConfigured(): boolean {
+  return Boolean(getApiKey());
+}
+
 let cachedApiKey: string | undefined;
 let chatClient: GoogleGenAI | null = null;
 let liveClient: GoogleGenAI | null = null;

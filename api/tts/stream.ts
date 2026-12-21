@@ -1,11 +1,13 @@
 import {
   getCachedAudio,
   getVoiceProfile,
+  hasApiKeyConfigured,
   prepareSpeechText,
   setCachedAudio,
   streamSpeechViaLive,
+  synthesizeSpeechUnary,
   wrapPcmInWav,
-} from '../../server/concierge';
+} from '../../server/concierge.js';
 
 export async function POST(request: Request): Promise<Response> {
   const body = (await request.json().catch(() => ({}))) as {
@@ -18,6 +20,13 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!rawText) {
     return Response.json({ error: 'Text is required', fallback: true }, { status: 400 });
+  }
+
+  if (!hasApiKeyConfigured()) {
+    return Response.json(
+      { error: 'Voice service not configured.', fallback: true },
+      { status: 503 },
+    );
   }
 
   const profile = getVoiceProfile(rawLang);
@@ -42,6 +51,7 @@ export async function POST(request: Request): Promise<Response> {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let aborted = false;
+      let emittedBytes = 0;
       const onAbort = () => {
         aborted = true;
       };
@@ -53,6 +63,7 @@ export async function POST(request: Request): Promise<Response> {
         (chunk) => {
           if (aborted) return;
           try {
+            emittedBytes += chunk.byteLength;
             controller.enqueue(new Uint8Array(chunk));
           } catch {
             // Stream closed downstream.
@@ -62,6 +73,15 @@ export async function POST(request: Request): Promise<Response> {
       );
 
       request.signal.removeEventListener('abort', onAbort);
+
+      if (aborted) {
+        try {
+          controller.close();
+        } catch {
+          // Ignore.
+        }
+        return;
+      }
 
       if (pcm && pcm.length > 0) {
         const wavBuffer = wrapPcmInWav(pcm, 24000);
@@ -75,12 +95,27 @@ export async function POST(request: Request): Promise<Response> {
         } catch {
           // Ignore close error.
         }
-      } else {
-        try {
-          controller.error(new Error('No audio stream produced'));
-        } catch {
-          // Ignore.
+        return;
+      }
+
+      // If live WebSocket returned no audio in serverless environment, fall back to HTTPS TTS seamlessly.
+      if (emittedBytes === 0) {
+        const fallbackAudio = await synthesizeSpeechUnary(speechText, profile);
+        if (fallbackAudio && fallbackAudio.pcmBuffer.length > 0) {
+          try {
+            controller.enqueue(new Uint8Array(fallbackAudio.pcmBuffer));
+            controller.close();
+          } catch {
+            // Ignore.
+          }
+          return;
         }
+      }
+
+      try {
+        controller.error(new Error('No audio stream produced'));
+      } catch {
+        // Ignore.
       }
     },
   });

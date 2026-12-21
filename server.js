@@ -21,6 +21,7 @@ __export(concierge_exports, {
   buildConciergeInstruction: () => buildConciergeInstruction,
   getCachedAudio: () => getCachedAudio,
   getVoiceProfile: () => getVoiceProfile,
+  hasApiKeyConfigured: () => hasApiKeyConfigured,
   prepareSpeechText: () => prepareSpeechText,
   runConciergeChatTurn: () => runConciergeChatTurn,
   setCachedAudio: () => setCachedAudio,
@@ -97,6 +98,9 @@ function setCachedAudio(key, value) {
 }
 function getApiKey() {
   return process.env.GEMINI_API_KEY?.trim() || void 0;
+}
+function hasApiKeyConfigured() {
+  return Boolean(getApiKey());
 }
 function ensureClients() {
   const key = getApiKey();
@@ -595,8 +599,9 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
-  app.get("/api/health", (_req, res) => {
-    res.json({ ok: true });
+  app.get("/api/health", async (_req, res) => {
+    const { hasApiKeyConfigured: hasApiKeyConfigured2 } = await loadConcierge();
+    res.json({ ok: true, voiceConfigured: hasApiKeyConfigured2() });
   });
   app.post("/api/chat", async (req, res) => {
     const { runConciergeChatTurn: runConciergeChatTurn2 } = await loadConcierge();
